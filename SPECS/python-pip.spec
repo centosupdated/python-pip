@@ -14,7 +14,7 @@
 Name:           python-%{srcname}
 # When updating, update the bundled libraries versions bellow!
 Version:        9.0.3
-Release:        19%{?dist}
+Release:        20%{?dist}
 Summary:        A tool for installing and managing Python packages
 
 Group:          Development/Libraries
@@ -115,6 +115,13 @@ Patch8:         CVE-2018-18074.patch
 # Patch10 adds unit tests for the issue
 Patch9:         pip-directory-traversal-security-issue.patch
 Patch10:        pip-directory-traversal-security-issue-tests.patch
+
+# Patch for CVE-2021-3572 - pip incorrectly handled unicode separators in git references
+# The patch is adjusted for older pip where it's necessary to also switch
+# the way pip gets revisions from git
+# Upstream PR: https://github.com/pypa/pip/pull/9827
+# Bugzilla: https://bugzilla.redhat.com/show_bug.cgi?id=1962856
+Patch11:        CVE-2021-3572.patch
 
 %global _description \
 pip is a package management system used to install and manage software packages \
@@ -257,6 +264,7 @@ popd
 %if %{with tests}
 %patch10 -p1
 %endif
+%patch11 -p1
 
 # this goes together with patch4
 rm pip/_vendor/certifi/*.pem
@@ -364,6 +372,10 @@ py.test-%{python3_version} -m 'not network'
 %endif
 
 %changelog
+* Mon Jun 07 2021 Lumír Balhar <lbalhar@redhat.com> - 9.0.3-20
+- Fix for CVE-2021-3572 - pip incorrectly handled unicode separators in git references
+Resolves: rhbz#1962856
+
 * Fri Jan 08 2021 Lumír Balhar <lbalhar@redhat.com> - 9.0.3-19
 - Fix bash completion files and simplify spec
 Resolves: rhbz#1904478
