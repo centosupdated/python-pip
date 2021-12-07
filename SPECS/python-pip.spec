@@ -13,7 +13,7 @@
 %endif
 
 %global srcname pip
-%global base_version 21.0.1
+%global base_version 21.2.3
 %global upstream_version %{base_version}%{?prerel}
 %global python_wheelname %{srcname}-%{upstream_version}-py3-none-any.whl
 %global python_wheeldir %{_datadir}/python-wheels
@@ -22,7 +22,7 @@
 
 Name:           python-%{srcname}
 Version:        %{base_version}%{?prerel:~%{prerel}}
-Release:        6%{?dist}
+Release:        3%{?dist}
 Summary:        A tool for installing and managing Python packages
 
 # We bundle a lot of libraries with pip, which itself is under MIT license.
@@ -33,7 +33,6 @@ Summary:        A tool for installing and managing Python packages
 # chardet: LGPLv2
 # colorama: BSD
 # CacheControl: ASL 2.0
-# contextlib2: Python
 # distlib: Python
 # distro: ASL 2.0
 # html5lib: MIT
@@ -46,10 +45,10 @@ Summary:        A tool for installing and managing Python packages
 # pyparsing: MIT
 # requests: ASL 2.0
 # resolvelib: ISC
-# retrying: ASL 2.0
 # setuptools: MIT
 # six: MIT
-# toml: MIT
+# tenacity: ASL 2.0
+# tomli: MIT
 # urllib3: MIT
 # webencodings: BSD
 
@@ -67,12 +66,6 @@ BuildRequires:  /usr/bin/svn
 BuildRequires:  python-setuptools-wheel
 BuildRequires:  python-wheel-wheel
 %endif
-
-# Downstream only patch
-# Emit a warning to the user if pip install is run with root privileges
-# Upstream discussion:
-#  https://discuss.python.org/t/playing-nice-with-external-package-managers/1968/20
-Patch1:         emit-a-warning-when-running-with-root-privileges.patch
 
 # Prevent removing of the system packages installed under /usr/lib
 # when pip install -U is executed.
@@ -92,17 +85,6 @@ Patch5:         nowarn-pip._internal.main.patch
 # (This also breaks Python's test suite when warnings are treated as errors.)
 # Upstream issue: https://github.com/pypa/packaging/issues/368
 Patch6:         no-version-warning.patch
-
-# Update vendored urrlib3 to 1.26.4 to fix CVE-2021-28363
-# Security patch backported from pip 21.1
-Patch7:         https://github.com/pypa/pip/pull/9760.patch
-
-# Don't split git references on unicode separators,
-# which could be maliciously used to install a different revision on the
-# repository.
-# Security patch backported from pip 21.1.1
-# Upstream PR: https://github.com/pypa/pip/pull/9827
-Patch8:         don-t-split-git-references-on-unicode-separators.patch
 
 # Downstream only patch
 # Users might have local installations of pip from using
@@ -141,26 +123,25 @@ Packages" or "Pip Installs Python".
 %global bundled() %{expand:
 Provides: bundled(python%{1}dist(appdirs)) = 1.4.4
 Provides: bundled(python%{1}dist(cachecontrol)) = 0.12.6
-Provides: bundled(python%{1}dist(certifi)) = 2020.12.5
+Provides: bundled(python%{1}dist(certifi)) = 2021.5.30
 Provides: bundled(python%{1}dist(chardet)) = 4
 Provides: bundled(python%{1}dist(colorama)) = 0.4.4
-Provides: bundled(python%{1}dist(contextlib2)) = 0.6^post1
-Provides: bundled(python%{1}dist(distlib)) = 0.3.1
+Provides: bundled(python%{1}dist(distlib)) = 0.3.2
 Provides: bundled(python%{1}dist(distro)) = 1.5
 Provides: bundled(python%{1}dist(html5lib)) = 1.1
-Provides: bundled(python%{1}dist(idna)) = 2.10
+Provides: bundled(python%{1}dist(idna)) = 3.2
 Provides: bundled(python%{1}dist(msgpack)) = 1.0.2
-Provides: bundled(python%{1}dist(packaging)) = 20.9
-Provides: bundled(python%{1}dist(pep517)) = 0.9.1
+Provides: bundled(python%{1}dist(packaging)) = 21
+Provides: bundled(python%{1}dist(pep517)) = 0.11
 Provides: bundled(python%{1}dist(progress)) = 1.5
 Provides: bundled(python%{1}dist(pyparsing)) = 2.4.7
-Provides: bundled(python%{1}dist(requests)) = 2.25.1
-Provides: bundled(python%{1}dist(resolvelib)) = 0.5.4
-Provides: bundled(python%{1}dist(retrying)) = 1.3.3
+Provides: bundled(python%{1}dist(requests)) = 2.26
+Provides: bundled(python%{1}dist(resolvelib)) = 0.7.1
 Provides: bundled(python%{1}dist(setuptools)) = 44
-Provides: bundled(python%{1}dist(six)) = 1.15
-Provides: bundled(python%{1}dist(toml)) = 0.10.2
-Provides: bundled(python%{1}dist(urllib3)) = 1.26.4
+Provides: bundled(python%{1}dist(six)) = 1.16
+Provides: bundled(python%{1}dist(tenacity)) = 8.0.1
+Provides: bundled(python%{1}dist(tomli)) = 1.0.3
+Provides: bundled(python%{1}dist(urllib3)) = 1.26.6
 Provides: bundled(python%{1}dist(webencodings)) = 0.5.1
 }
 
@@ -239,6 +220,8 @@ Summary:        A documentation for a tool for installing and managing Python pa
 
 BuildRequires:  python%{python3_pkgversion}-sphinx
 BuildRequires:  python%{python3_pkgversion}-sphinx-inline-tabs
+BuildRequires:  python%{python3_pkgversion}-sphinx-copybutton
+BuildRequires:  python%{python3_pkgversion}-myst-parser
 
 %description doc
 A documentation for a tool for installing and managing Python packages
@@ -268,7 +251,7 @@ rm src/pip/_vendor/certifi/*.pem
 sed -i '/html_theme = "furo"/d' docs/html/conf.py
 
 # towncrier extension for Sphinx is not yet available in Fedora
-sed -i "/'sphinxcontrib.towncrier',/d" docs/html/conf.py
+sed -i '/"sphinxcontrib.towncrier",/d' docs/html/conf.py
 
 # tests expect wheels in here
 ln -s %{python_wheeldir} tests/data/common_wheels
@@ -276,6 +259,9 @@ ln -s %{python_wheeldir} tests/data/common_wheels
 # Remove shebang from files in bundled chardet
 grep -lr "^#\!/usr/bin/env python" src/pip/_vendor/chardet/ | xargs sed -i "1d"
 
+# Remove windows executable binaries
+rm -v src/pip/_vendor/distlib/*.exe
+sed -i '/\.exe/d' setup.py
 
 %build
 %py3_build_wheel
@@ -290,16 +276,20 @@ rm -rf docs/build/html/{.doctrees,.buildinfo}
 
 
 %install
-# The following is similar to %%py3_install_wheel, but we don't have
+# The following is similar to %%pyproject_install, but we don't have
 # /usr/bin/pip yet, so we install using the wheel directly.
 # (This is not standard wheel usage, but the pip wheel supports it -- see
 #  pip/__main__.py)
-%{__python3} dist/%{python_wheelname}/pip install \
+%{python3} dist/%{python_wheelname}/pip install \
     --root %{buildroot} \
     --no-deps \
-    --no-cache-dir \
-    --no-index \
+    --disable-pip-version-check \
+    --progress-bar off \
+    --verbose \
     --ignore-installed \
+    --no-warn-script-location \
+    --no-index \
+    --no-cache-dir \
     --find-links dist \
     'pip==%{upstream_version}'
 
@@ -355,8 +345,6 @@ install -p dist/%{python_wheelname} -t %{buildroot}%{python_wheeldir}
 # needs unaltered sys.path and we cannot do that in %%check
 #     test_pep517_and_build_options
 #     test_config_file_venv_option
-# TODO investigate failures
-#     test_uninstall_non_local_distutils
 # Incompatible with the latest virtualenv
 #     test_from_link_vcs_with_source_dir_obtains_commit_id
 #     test_from_link_vcs_without_source_dir
@@ -364,7 +352,6 @@ install -p dist/%{python_wheelname} -t %{buildroot}%{python_wheeldir}
 pytest_k='not completion and
           not test_pep517_and_build_options and
           not test_config_file_venv_option and
-          not test_uninstall_non_local_distutils and
           not test_from_link_vcs_with_source_dir_obtains_commit_id and
           not test_from_link_vcs_without_source_dir and
           not test_should_cache_git_sha'
@@ -379,8 +366,8 @@ pytest_k='not completion and
 
 
 %files -n python%{python3_pkgversion}-%{srcname}
-%license LICENSE.txt
 %doc README.rst
+%license %{python3_sitelib}/pip-%{upstream_version}.dist-info/LICENSE.txt
 %if %{with doc}
 %{_mandir}/man1/pip.*
 %{_mandir}/man1/pip-*.*
@@ -410,6 +397,28 @@ pytest_k='not completion and
 %{python_wheeldir}/%{python_wheelname}
 
 %changelog
+* Wed Oct 06 2021 Charalampos Stratakis <cstratak@redhat.com> - 21.2.3-3
+- Remove bundled windows executables
+- Resolves: rhbz#2006795
+
+* Mon Sep 13 2021 Miro Hrončok <mhroncok@redhat.com> - 21.2.3-2
+- Fix broken uninstallation by a bogus downstream patch
+
+* Mon Sep 13 2021 Miro Hrončok <mhroncok@redhat.com> - 21.2.3-1
+- Update to 21.2.3
+- Resolves: rhbz#1985635
+
+* Mon Sep 13 2021 Lumír Balhar <lbalhar@redhat.com> - 21.1.3-1
+- Update to 21.1.3
+Resolves: rhbz#1976449
+
+* Mon Sep 13 2021 Karolina Surma <ksurma@redhat.com> - 21.1.2-1
+- Update to 21.1.2
+Resolves: rhbz#1963433
+
+* Mon Sep 13 2021 Karolina Surma <ksurma@redhat.com> - 21.1.1-1
+- Update to 21.1.1
+
 * Tue Aug 10 2021 Mohan Boddu <mboddu@redhat.com> - 21.0.1-6
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
   Related: rhbz#1991688

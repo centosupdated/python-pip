@@ -1,6 +1,6 @@
-From f83eacf40f1506418e74d747906b8f108401f91d Mon Sep 17 00:00:00 2001
-From: Lumir Balhar <lbalhar@redhat.com>
-Date: Tue, 26 Jan 2021 09:05:07 +0100
+From aca0c9df4ef54f70a3fedb07f4faac463f88a331 Mon Sep 17 00:00:00 2001
+From: Karolina Surma <ksurma@redhat.com>
+Date: Mon, 10 May 2021 18:16:20 +0200
 Subject: [PATCH] Prevent removing of the system packages installed under
  /usr/lib
 
@@ -11,6 +11,8 @@ Resolves: rhbz#1550368
 Co-Authored-By: Michal Cyprian <m.cyprian@gmail.com>
 Co-Authored-By: Victor Stinner <vstinner@redhat.com>
 Co-Authored-By: Petr Viktorin <pviktori@redhat.com>
+Co-Authored-By: Lumir Balhar <lbalhar@redhat.com>
+Co-Authored-By: Miro Hrončok <miro@hroncok.cz>
 ---
  src/pip/_internal/req/req_install.py               |  3 ++-
  src/pip/_internal/resolution/legacy/resolver.py    |  5 ++++-
@@ -19,10 +21,10 @@ Co-Authored-By: Petr Viktorin <pviktori@redhat.com>
  4 files changed, 27 insertions(+), 2 deletions(-)
 
 diff --git a/src/pip/_internal/req/req_install.py b/src/pip/_internal/req/req_install.py
-index 6d0aa30..0a5f8ed 100644
+index 4c58cdb..3570e17 100644
 --- a/src/pip/_internal/req/req_install.py
 +++ b/src/pip/_internal/req/req_install.py
-@@ -39,6 +39,7 @@ from pip._internal.utils.misc import (
+@@ -43,6 +43,7 @@ from pip._internal.utils.misc import (
      ask_path_exists,
      backup_dir,
      display_path,
@@ -30,7 +32,7 @@ index 6d0aa30..0a5f8ed 100644
      dist_in_site_packages,
      dist_in_usersite,
      get_distribution,
-@@ -445,7 +446,7 @@ class InstallRequirement:
+@@ -426,7 +427,7 @@ class InstallRequirement:
                          "lack sys.path precedence to {} in {}".format(
                              existing_dist.project_name, existing_dist.location)
                      )
@@ -40,18 +42,18 @@ index 6d0aa30..0a5f8ed 100644
          else:
              if self.editable:
 diff --git a/src/pip/_internal/resolution/legacy/resolver.py b/src/pip/_internal/resolution/legacy/resolver.py
-index 665dba1..a219e63 100644
+index 4df8f7e..dda2292 100644
 --- a/src/pip/_internal/resolution/legacy/resolver.py
 +++ b/src/pip/_internal/resolution/legacy/resolver.py
-@@ -34,6 +34,7 @@ from pip._internal.resolution.base import BaseResolver
+@@ -42,6 +42,7 @@ from pip._internal.resolution.base import BaseResolver, InstallRequirementProvid
  from pip._internal.utils.compatibility_tags import get_supported
  from pip._internal.utils.logging import indent_log
  from pip._internal.utils.misc import dist_in_usersite, normalize_version_info
 +from pip._internal.utils.misc import dist_in_install_path
  from pip._internal.utils.packaging import check_requires_python, get_requires_python
- from pip._internal.utils.typing import MYPY_CHECK_RUNNING
  
-@@ -204,7 +205,9 @@ class Resolver(BaseResolver):
+ logger = logging.getLogger(__name__)
+@@ -194,7 +195,9 @@ class Resolver(BaseResolver):
          """
          # Don't uninstall the conflict if doing a user install and the
          # conflict is not a user install.
@@ -63,34 +65,41 @@ index 665dba1..a219e63 100644
          req.satisfied_by = None
  
 diff --git a/src/pip/_internal/resolution/resolvelib/factory.py b/src/pip/_internal/resolution/resolvelib/factory.py
-index be0729e..bc2912b 100644
+index e7fd344..555e657 100644
 --- a/src/pip/_internal/resolution/resolvelib/factory.py
 +++ b/src/pip/_internal/resolution/resolvelib/factory.py
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
+ import contextlib
  import functools
  import logging
 +import sys
- 
- from pip._vendor.packaging.utils import canonicalize_name
- 
-@@ -19,7 +20,9 @@ from pip._internal.utils.misc import (
-     dist_in_site_packages,
-     dist_in_usersite,
-     get_installed_distributions,
-+    dist_location,
+ from typing import (
+     TYPE_CHECKING,
+     Dict,
+@@ -34,6 +35,7 @@ from pip._internal.exceptions import (
+     UnsupportedWheel,
  )
-+from pip._internal.locations import distutils_scheme
- from pip._internal.utils.typing import MYPY_CHECK_RUNNING
+ from pip._internal.index.package_finder import PackageFinder
++from pip._internal.locations import get_scheme
+ from pip._internal.metadata import BaseDistribution, get_default_environment
+ from pip._internal.models.link import Link
+ from pip._internal.models.wheel import Wheel
+@@ -46,6 +48,7 @@ from pip._internal.req.req_install import (
+ from pip._internal.resolution.base import InstallRequirementProvider
+ from pip._internal.utils.compatibility_tags import get_supported
+ from pip._internal.utils.hashes import Hashes
++from pip._internal.utils.misc import dist_location
  from pip._internal.utils.virtualenv import running_under_virtualenv
  
-@@ -362,6 +365,13 @@ class Factory:
+ from .base import Candidate, CandidateVersion, Constraint, Requirement
+@@ -525,6 +528,13 @@ class Factory:
          if dist is None:  # Not installed, no uninstallation required.
              return None
  
 +        # Prevent uninstalling packages from /usr
-+        if dist_location(dist) in (
-+                distutils_scheme('', prefix=sys.base_prefix)['purelib'],
-+                distutils_scheme('', prefix=sys.base_prefix)['platlib'],
++        if dist_location(dist._dist) in (
++                get_scheme('', prefix=sys.base_prefix).purelib,
++                get_scheme('', prefix=sys.base_prefix).platlib,
 +            ):
 +            return None
 +
@@ -98,18 +107,18 @@ index be0729e..bc2912b 100644
          # be uninstalled, no matter it's in global or user site, because the
          # user site installation has precedence over global.
 diff --git a/src/pip/_internal/utils/misc.py b/src/pip/_internal/utils/misc.py
-index 6dd94e2..7925518 100644
+index 99ebea3..5901687 100644
 --- a/src/pip/_internal/utils/misc.py
 +++ b/src/pip/_internal/utils/misc.py
-@@ -27,6 +27,7 @@ from pip._vendor.retrying import retry  # type: ignore
+@@ -40,6 +40,7 @@ from pip._vendor.tenacity import retry, stop_after_delay, wait_fixed
  from pip import __version__
  from pip._internal.exceptions import CommandError
  from pip._internal.locations import get_major_minor_version, site_packages, user_site
-+from pip._internal.locations import distutils_scheme, get_major_minor_version, site_packages, user_site
++from pip._internal.locations import get_scheme
  from pip._internal.utils.compat import WINDOWS, stdlib_pkgs
- from pip._internal.utils.typing import MYPY_CHECK_RUNNING, cast
  from pip._internal.utils.virtualenv import (
-@@ -398,6 +399,16 @@ def dist_in_site_packages(dist):
+     running_under_virtualenv,
+@@ -382,6 +383,16 @@ def dist_in_site_packages(dist):
      return dist_location(dist).startswith(normalize_path(site_packages))
  
  
@@ -120,12 +129,12 @@ index 6dd94e2..7925518 100644
 +    """
 +    norm_path = normalize_path(dist_location(dist))
 +    return norm_path.startswith(normalize_path(
-+        distutils_scheme("")['purelib'].split('python')[0]))
++        get_scheme("").purelib.split('python')[0]))
 +
 +
  def dist_is_editable(dist):
      # type: (Distribution) -> bool
      """
 -- 
-2.29.2
+2.32.0
 

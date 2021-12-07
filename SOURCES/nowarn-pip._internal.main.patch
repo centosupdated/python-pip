@@ -1,10 +1,12 @@
-From 7c36cb21910b415e0eb171d0f6c4dbf72382fdaf Mon Sep 17 00:00:00 2001
-From: =?UTF-8?q?Miro=20Hron=C4=8Dok?= <miro@hroncok.cz>
-Date: Tue, 10 Mar 2020 11:03:22 +0100
+From 619782ad2d181fe2933ddf4edc7127fdc13dd0df Mon Sep 17 00:00:00 2001
+From: Karolina Surma <ksurma@redhat.com>
+Date: Mon, 10 May 2021 16:48:49 +0200
 Subject: [PATCH] Don't warn the user about pip._internal.main() entrypoint
 
 In Fedora, we use that in ensurepip and users cannot do anything about it,
 this warning is juts moot. Also, the warning breaks CPython test suite.
+
+Co-Authored-By: =?UTF-8?q?Miro=20Hron=C4=8Dok?= <miro@hroncok.cz>
 ---
  src/pip/_internal/__init__.py          |  2 +-
  src/pip/_internal/utils/entrypoints.py | 19 ++++++++++---------
@@ -12,29 +14,29 @@ this warning is juts moot. Also, the warning breaks CPython test suite.
  3 files changed, 13 insertions(+), 11 deletions(-)
 
 diff --git a/src/pip/_internal/__init__.py b/src/pip/_internal/__init__.py
-index 3aa8a46..0ec017b 100755
+index 6afb5c6..faf25af 100755
 --- a/src/pip/_internal/__init__.py
 +++ b/src/pip/_internal/__init__.py
-@@ -15,4 +15,4 @@ def main(args=None):
+@@ -16,4 +16,4 @@ def main(args: (Optional[List[str]]) = None) -> int:
      """
      from pip._internal.utils.entrypoints import _wrapper
  
 -    return _wrapper(args)
 +    return _wrapper(args, _nowarn=True)
 diff --git a/src/pip/_internal/utils/entrypoints.py b/src/pip/_internal/utils/entrypoints.py
-index befd01c..d6f3632 100644
+index 1504a12..07d941b 100644
 --- a/src/pip/_internal/utils/entrypoints.py
 +++ b/src/pip/_internal/utils/entrypoints.py
-@@ -7,7 +7,7 @@ if MYPY_CHECK_RUNNING:
-     from typing import List, Optional
+@@ -4,7 +4,7 @@ from typing import List, Optional
+ from pip._internal.cli.main import main
  
  
--def _wrapper(args=None):
-+def _wrapper(args=None, _nowarn=False):
-     # type: (Optional[List[str]]) -> int
+-def _wrapper(args: Optional[List[str]] = None) -> int:
++def _wrapper(args: Optional[List[str]] = None, _nowarn: bool = False) -> int:
      """Central wrapper for all old entrypoints.
  
-@@ -20,12 +20,13 @@ def _wrapper(args=None):
+     Historically pip has had several entrypoints defined. Because of issues
+@@ -16,12 +16,13 @@ def _wrapper(args: Optional[List[str]] = None) -> int:
      directing them to an appropriate place for help, we now define all of
      our old entrypoints as wrappers for the current one.
      """
@@ -68,5 +70,5 @@ index e416315..7f57f67 100644
 +    if entrypoint[0] != "fake_pip = pip._internal:main":
 +        assert "old script wrapper" in result2.stderr
 -- 
-2.24.1
+2.32.0
 
